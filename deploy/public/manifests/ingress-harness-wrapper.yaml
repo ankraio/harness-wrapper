@@ -1,0 +1,40 @@
+# Publishes the three API paths only, as exact matches: health, readiness and everything else stay in the cluster.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: harness-wrapper
+  namespace: harness-wrapper
+  annotations:
+    cert-manager.io/cluster-issuer: ${{ ankra.cluster_issuer }}
+    external-dns.alpha.kubernetes.io/webhook-ankra-cloud-proxied: "true"
+spec:
+  ingressClassName: ${{ ankra.ingress_class }}
+  tls:
+    - hosts:
+        - harness.${{ ankra.cluster_domain }}
+      secretName: harness-wrapper-tls
+  rules:
+    - host: harness.${{ ankra.cluster_domain }}
+      http:
+        paths:
+          - path: /v1/chat/completions
+            pathType: Exact
+            backend:
+              service:
+                name: harness-wrapper
+                port:
+                  name: http
+          - path: /v1/messages
+            pathType: Exact
+            backend:
+              service:
+                name: harness-wrapper
+                port:
+                  name: http
+          - path: /v1/models
+            pathType: Exact
+            backend:
+              service:
+                name: harness-wrapper
+                port:
+                  name: http

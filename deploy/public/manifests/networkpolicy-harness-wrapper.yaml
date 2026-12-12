@@ -1,0 +1,39 @@
+# Only ingress controller pods reach the API. Egress is DNS, HTTPS to the model providers, and port 11434 for an
+# Ollama running in the cluster.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: harness-wrapper
+  namespace: harness-wrapper
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: harness-wrapper
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - ports:
+        - port: 8080
+          protocol: TCP
+      from:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+  egress:
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - ports:
+        - port: 443
+          protocol: TCP
+    - ports:
+        - port: 11434
+          protocol: TCP

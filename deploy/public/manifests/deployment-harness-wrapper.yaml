@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: harness-wrapper
+  namespace: harness-wrapper
+  labels:
+    app.kubernetes.io/name: harness-wrapper
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: harness-wrapper
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: harness-wrapper
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: harness-wrapper
+          image: ${{ ankra.HARNESS_WRAPPER_IMAGE }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          envFrom:
+            - secretRef:
+                name: harness-wrapper-env
+          env:
+            - name: HARNESS_WRAPPER_LISTEN_ADDRESS
+              value: ":8080"
+            - name: OLLAMA_BASE_URL
+              value: "${{ ankra.OLLAMA_BASE_URL }}"
+            - name: HARNESS_WRAPPER_REQUEST_TIMEOUT
+              value: "${{ ankra.HARNESS_WRAPPER_REQUEST_TIMEOUT }}"
+            - name: HARNESS_WRAPPER_CLAUDE_CODE_MAX_CONCURRENCY
+              value: "${{ ankra.HARNESS_WRAPPER_MAX_CONCURRENCY }}"
+            - name: HARNESS_WRAPPER_CODEX_MAX_CONCURRENCY
+              value: "${{ ankra.HARNESS_WRAPPER_MAX_CONCURRENCY }}"
+            - name: HARNESS_WRAPPER_ANTIGRAVITY_MAX_CONCURRENCY
+              value: "${{ ankra.HARNESS_WRAPPER_MAX_CONCURRENCY }}"
+            - name: HARNESS_WRAPPER_GROK_MAX_CONCURRENCY
+              value: "${{ ankra.HARNESS_WRAPPER_MAX_CONCURRENCY }}"
+            - name: HARNESS_WRAPPER_OLLAMA_MAX_CONCURRENCY
+              value: "${{ ankra.HARNESS_WRAPPER_MAX_CONCURRENCY }}"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 6
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 2Gi

@@ -1,0 +1,73 @@
+# Deploy to Ankra: https://platform.ankra.app/next/deploy?repo=ankraio/harness-wrapper
+# The wizard deploys this stack to your playground (the default) or a cluster you choose, asking only for the inputs
+# below. Secret inputs are stored as Ankra secret slots, never as plaintext in a stack or a GitOps repository.
+apiVersion: ankra.io/v1
+kind: Deploy
+metadata:
+  name: harness-wrapper
+  description: Claude Code, Codex, Antigravity, Grok Build and Ollama behind one OpenAI- and Anthropic-compatible API with function calling.
+spec:
+  url: https://harness.${{ ankra.cluster_domain }}/v1/models
+  inputs:
+    - name: HARNESS_WRAPPER_API_KEY
+      label: Wrapper API key
+      description: >-
+        Clients send this as "Authorization: Bearer <key>" or "x-api-key". Generated for you; read it from the stored
+        secret after the deploy.
+      secret: true
+      generate: true
+      required: true
+    - name: ANTHROPIC_API_KEY
+      label: Anthropic API key
+      description: Enables the claude-code backend (Claude Code). Leave empty to skip it.
+      secret: true
+    - name: OPENAI_API_KEY
+      label: OpenAI API key
+      description: Enables the codex backend (Codex CLI). Leave empty to skip it.
+      secret: true
+    - name: GEMINI_API_KEY
+      label: Gemini API key
+      description: Enables the antigravity backend (Antigravity CLI). Leave empty to skip it.
+      secret: true
+    - name: XAI_API_KEY
+      label: xAI API key
+      description: Enables the grok backend (Grok Build CLI). Leave empty to skip it.
+      secret: true
+    - name: OLLAMA_BASE_URL
+      label: Ollama URL
+      description: >-
+        Enables the ollama backend, for example http://ollama.ollama.svc:11434. Leave empty to skip it. Fill in at least
+        one key or this URL; with no backend the service never reports ready.
+      default: ''
+  stack:
+    description: harness-wrapper, its credentials, a network policy and an Ingress that publishes only the /v1 API.
+    variables:
+      HARNESS_WRAPPER_IMAGE: ghcr.io/ankraio/harness-wrapper:0.1.0
+      HARNESS_WRAPPER_MAX_CONCURRENCY: '4'
+      HARNESS_WRAPPER_REQUEST_TIMEOUT: 5m
+    manifests:
+      - name: namespace-harness-wrapper
+        from_file: deploy/public/manifests/namespace-harness-wrapper.yaml
+        parents: []
+      - name: secret-harness-wrapper-env
+        from_file: deploy/public/manifests/secret-harness-wrapper-env.yaml
+        parents:
+          - {name: namespace-harness-wrapper, kind: manifest}
+      - name: networkpolicy-harness-wrapper
+        from_file: deploy/public/manifests/networkpolicy-harness-wrapper.yaml
+        parents:
+          - {name: namespace-harness-wrapper, kind: manifest}
+      - name: deployment-harness-wrapper
+        from_file: deploy/public/manifests/deployment-harness-wrapper.yaml
+        parents:
+          - {name: secret-harness-wrapper-env, kind: manifest}
+          - {name: networkpolicy-harness-wrapper, kind: manifest}
+      - name: service-harness-wrapper
+        from_file: deploy/public/manifests/service-harness-wrapper.yaml
+        parents:
+          - {name: namespace-harness-wrapper, kind: manifest}
+      - name: ingress-harness-wrapper
+        from_file: deploy/public/manifests/ingress-harness-wrapper.yaml
+        parents:
+          - {name: service-harness-wrapper, kind: manifest}
+          - {name: deployment-harness-wrapper, kind: manifest}
