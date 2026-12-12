@@ -1,0 +1,242 @@
+# ankraio/harness-wrapper CI and image releases on Ankra Pipelines.
+#
+# Every pull request and every push to main checks formatting, vets, runs the race tests and golangci-lint, lints and
+# renders the Helm chart, then builds the image once per architecture (linux/amd64 and linux/arm64), scans each with
+# Trivy and gates it. A push to main publishes both architectures in the organisation's registry. A version tag
+# (v0.1.0) publishes them too and then assembles one multi-architecture image at ghcr.io/ankraio/harness-wrapper with
+# the version as its tag (0.1.0, without the "v"), and moves "latest" to it.
+#
+# The build, scan, gate and publish stages of one architecture find each other by their suffix ("-amd64", "-arm64"),
+# which is also the registry path, so those names are load-bearing. The ghcr.io push reads the connected registry
+# named "ghcr" (a GitHub token with write:packages for the ankraio organisation).
+apiVersion: ankra.io/v1
+kind: Pipeline
+metadata:
+  name: "harness-wrapper"
+on:
+  push:
+    branches:
+      - "main"
+  pull_request:
+    branches:
+      - "main"
+    fork_policy: "read_only"
+  tag:
+    patterns:
+      - "v*"
+  manual: {}
+concurrency:
+  group: "${{ event.kind == 'pull_request' ? format('harness-wrapper-pr-{0}', ankra.sha) : format('harness-wrapper-{0}', ankra.ref) }}"
+  cancel_in_progress: false
+  cancel_queued: true
+workspace:
+  size: "20Gi"
+  access: "rwo"
+defaults:
+  image: "golang:1.26"
+  timeout: "30m"
+  network: "egress-https"
+  env:
+    GOFLAGS: "-buildvcs=false"
+    GOTOOLCHAIN: "local"
+    GOPATH: "/workspace/.ci-runtime/go"
+    GOCACHE: "/workspace/.ci-runtime/go-build"
+    GOLANGCI_LINT_CACHE: "/workspace/.ci-runtime/golangci-lint"
+permissions:
+  contents: "read"
+secrets:
+  - name: "ankra_registry"
+    from: "registry"
+  - name: "ghcr_login"
+    from: "registry"
+    key: "ghcr"
+stages:
+  - name: "checkout"
+    kind: "checkout"
+
+  - name: "test"
+    kind: "run"
+    needs:
+      - "checkout"
+    image: "golang:1.26"
+    run: |
+      test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      go vet ./...
+      go test -race -count=1 ./...
+    resources:
+      cpu: "2"
+      memory: "4Gi"
+
+  - name: "lint"
+    kind: "run"
+    needs:
+      - "test"
+    image: "golangci/golangci-lint:v2.16.0"
+    run: |
+      golangci-lint run ./...
+    resources:
+      cpu: "2"
+      memory: "4Gi"
+
+  - name: "chart"
+    kind: "run"
+    needs:
+      - "checkout"
+    image: "alpine/helm:4.3.3"
+    network: "none"
+    run: |
+      chart=deploy/chart/harness-wrapper
+      helm lint --strict "$chart" --set auth.existingSecret=harness-wrapper-auth
+      helm lint --strict "$chart" --set auth.existingSecret=harness-wrapper-auth \
+        --set ingress.enabled=true --set ingress.host=harness.example.com --set podDisruptionBudget.enabled=true
+      helm template harness-wrapper "$chart" --set auth.existingSecret=harness-wrapper-auth > /dev/null
+      if helm template harness-wrapper "$chart" --set auth.allowUnauthenticated=true \
+          --set ingress.enabled=true --set ingress.host=harness.example.com > /dev/null 2>&1; then
+        echo "the chart rendered an Ingress without an API key secret" >&2
+        exit 1
+      fi
+    resources:
+      cpu: "500m"
+      memory: "512Mi"
+
+  - name: "build-amd64"
+    kind: "build"
+    needs:
+      - "lint"
+      - "chart"
+    build:
+      dockerfile: "Dockerfile"
+      context: "."
+      platforms:
+        - "linux/amd64"
+      build_args:
+        - "VERSION=${{ ankra.sha_short }}"
+    timeout: "40m"
+
+  - name: "scan-amd64"
+    kind: "scan"
+    resources:
+      cpu: "2"
+      memory: "4Gi"
+    needs:
+      - "build-amd64"
+    scan:
+      scanners:
+        - "trivy"
+      fail_on:
+        trivy: "high"
+
+  - name: "gate-amd64"
+    kind: "gate"
+    needs:
+      - "scan-amd64"
+    gate:
+      require_stages:
+        - "scan-amd64"
+
+  - name: "publish-amd64"
+    kind: "publish"
+    needs:
+      - "gate-amd64"
+    when:
+      events:
+        - "push"
+        - "tag"
+      push:
+        branches:
+          - "main"
+      tag:
+        patterns:
+          - "v*"
+
+  - name: "build-arm64"
+    kind: "build"
+    needs:
+      - "lint"
+      - "chart"
+    build:
+      dockerfile: "Dockerfile"
+      context: "."
+      platforms:
+        - "linux/arm64"
+      build_args:
+        - "VERSION=${{ ankra.sha_short }}"
+    timeout: "60m"
+
+  - name: "scan-arm64"
+    kind: "scan"
+    resources:
+      cpu: "2"
+      memory: "4Gi"
+    needs:
+      - "build-arm64"
+    scan:
+      scanners:
+        - "trivy"
+      fail_on:
+        trivy: "high"
+
+  - name: "gate-arm64"
+    kind: "gate"
+    needs:
+      - "scan-arm64"
+    gate:
+      require_stages:
+        - "scan-arm64"
+
+  - name: "publish-arm64"
+    kind: "publish"
+    needs:
+      - "gate-arm64"
+    when:
+      events:
+        - "push"
+        - "tag"
+      push:
+        branches:
+          - "main"
+      tag:
+        patterns:
+          - "v*"
+
+  - name: "release-ghcr"
+    kind: "run"
+    needs:
+      - "publish-amd64"
+      - "publish-arm64"
+    when:
+      events:
+        - "tag"
+      tag:
+        patterns:
+          - "v*"
+    image: "golang:1.26"
+    secrets:
+      - "ankra_registry"
+      - "ghcr_login"
+    env:
+      RELEASE_REF: "${{ ankra.ref }}"
+      AMD64_IMAGE: "${{ needs.publish-amd64.outputs.image_ref }}"
+      ARM64_IMAGE: "${{ needs.publish-arm64.outputs.image_ref }}"
+    run: |
+      set -eu
+      version="${RELEASE_REF#refs/tags/v}"
+      case "$version" in
+        *[!0-9A-Za-z.+-]*|"") echo "not a release tag: $RELEASE_REF" >&2; exit 1 ;;
+      esac
+      go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+      go install github.com/itchyny/gojq/cmd/gojq@v0.12.20
+      mkdir -p /tmp/registry-auth
+      "$GOPATH/bin/gojq" -s '{auths: (.[0].auths + .[1].auths)}' /run/agent-secrets/ankra_registry /run/agent-secrets/ghcr_login \
+        > /tmp/registry-auth/config.json
+      export DOCKER_CONFIG=/tmp/registry-auth
+      target=ghcr.io/ankraio/harness-wrapper
+      "$GOPATH/bin/crane" copy "$AMD64_IMAGE" "$target:$version-amd64"
+      "$GOPATH/bin/crane" copy "$ARM64_IMAGE" "$target:$version-arm64"
+      "$GOPATH/bin/crane" index append --tag "$target:$version" \
+        --manifest "$target:$version-amd64" --manifest "$target:$version-arm64"
+      "$GOPATH/bin/crane" tag "$target:$version" latest
+      "$GOPATH/bin/crane" digest "$target:$version"
+    resources:
+      cpu: "1"
+      memory: "1Gi"
