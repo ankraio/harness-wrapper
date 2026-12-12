@@ -1,12 +1,13 @@
 # ankraio/harness-wrapper CI and image releases on Ankra Pipelines.
 #
 # Every pull request and every push to main checks formatting, vets, runs the race tests and golangci-lint, lints and
-# renders the Helm chart, then builds the image once per architecture (linux/amd64 and linux/arm64), scans each with
-# Trivy and gates it. A push to main or a version tag (v0.1.0) publishes both architectures by digest in the
-# organisation's public registry project "harness-wrapper", which .ankra/deploy.yaml pins.
+# renders the Helm chart, then builds the linux/amd64 image, scans it with Trivy and gates it. A push to main or a
+# version tag (v0.1.0) publishes it by digest in the organisation's public registry project "harness-wrapper", which
+# .ankra/deploy.yaml pins. The Dockerfile also builds linux/arm64, but only under emulation on these workers, which
+# takes over an hour, so the published image is amd64 until an arm64 runner is available.
 #
-# The build, scan, gate and publish stages of one architecture find each other by their suffix ("-amd64", "-arm64"),
-# which is also the registry path, so those names are load-bearing.
+# The build, scan, gate and publish stages find each other by their "-amd64" suffix, which is also the registry path,
+# so those names are load-bearing.
 apiVersion: ankra.io/v1
 kind: Pipeline
 metadata:
@@ -132,58 +133,6 @@ stages:
       registry_project: "harness-wrapper"
     needs:
       - "gate-amd64"
-    when:
-      events:
-        - "push"
-        - "tag"
-      push:
-        branches:
-          - "main"
-      tag:
-        patterns:
-          - "v*"
-
-  - name: "build-arm64"
-    kind: "build"
-    needs:
-      - "lint"
-      - "chart"
-    build:
-      dockerfile: "Dockerfile"
-      context: "."
-      platforms:
-        - "linux/arm64"
-      build_args:
-        - "VERSION=${{ ankra.sha_short }}"
-    timeout: "60m"
-
-  - name: "scan-arm64"
-    kind: "scan"
-    resources:
-      cpu: "2"
-      memory: "4Gi"
-    needs:
-      - "build-arm64"
-    scan:
-      scanners:
-        - "trivy"
-      fail_on:
-        trivy: "high"
-
-  - name: "gate-arm64"
-    kind: "gate"
-    needs:
-      - "scan-arm64"
-    gate:
-      require_stages:
-        - "scan-arm64"
-
-  - name: "publish-arm64"
-    kind: "publish"
-    publish:
-      registry_project: "harness-wrapper"
-    needs:
-      - "gate-arm64"
     when:
       events:
         - "push"
