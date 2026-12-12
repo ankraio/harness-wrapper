@@ -1,0 +1,1 @@
+{"type":"result","subtype":"success","is_error":false,"duration_ms":2900,"num_turns":1,"result":"I would call get_weather for Oslo.","stop_reason":"end_turn","session_id":"7f0e2b9c-1a2b-4c3d-8e9f-0a1b2c3d4e60","usage":{"input_tokens":120,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":12},"permission_denials":[]}

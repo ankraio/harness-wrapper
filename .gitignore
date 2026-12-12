@@ -1,0 +1,6 @@
+/harness-wrapper
+/dist/
+*.test
+*.out
+coverage.*
+.env

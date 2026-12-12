@@ -1,0 +1,5 @@
+{"type":"thread.started","thread_id":"01a26bb6-4bb9-7072-ae0c-d54247bb2647"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"reasoning","text":"**Answering directly**"}}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"{\"type\":\"tool_calls\",\"content\":null,\"calls\":[{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"Oslo\\\"}\"}]}"}}
+{"type":"turn.completed","usage":{"input_tokens":1000,"cached_input_tokens":800,"output_tokens":50,"reasoning_output_tokens":0}}

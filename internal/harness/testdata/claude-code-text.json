@@ -1,0 +1,1 @@
+{"type":"result","subtype":"success","is_error":false,"duration_ms":2310,"num_turns":1,"result":"Paris is the capital of France.","stop_reason":"end_turn","session_id":"0b6a1f7e-4c1e-4d3a-9d55-3f1c2f3c9a11","total_cost_usd":0.0012,"usage":{"input_tokens":12,"cache_creation_input_tokens":0,"cache_read_input_tokens":3,"output_tokens":9},"permission_denials":[]}
