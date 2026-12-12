@@ -1,0 +1,105 @@
+# Default values for harness-wrapper.
+
+image:
+  # @param image.repository Container image repository.
+  repository: ghcr.io/ankraio/harness-wrapper
+  # @param image.tag Image tag; defaults to the chart appVersion.
+  tag: ""
+  # @param image.digest Image digest (sha256:...); takes precedence over the tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+replicaCount: 1
+
+auth:
+  # @param auth.existingSecret Name of an existing Secret holding the wrapper's own API key.
+  # Required unless auth.allowUnauthenticated is true. Clients send it as "Authorization: Bearer <key>" or "x-api-key".
+  existingSecret: ""
+  # @param auth.secretKey Key in auth.existingSecret that holds the API key.
+  secretKey: HARNESS_WRAPPER_API_KEY
+  # @param auth.allowUnauthenticated Run without authentication. Never combine with an Ingress; the chart refuses to.
+  allowUnauthenticated: false
+
+backends:
+  # @param backends.existingSecret Name of an existing Secret with provider credentials. Every key is optional;
+  # a backend is enabled when its credential is present: ANTHROPIC_API_KEY (claude-code), CODEX_API_KEY or
+  # OPENAI_API_KEY (codex), GEMINI_API_KEY (antigravity), XAI_API_KEY (grok), OLLAMA_API_KEY (ollama, optional).
+  existingSecret: ""
+  # @param backends.ollamaBaseURL Ollama base URL, for example http://ollama.ollama.svc:11434. Empty disables ollama.
+  ollamaBaseURL: ""
+  # @param backends.defaultBackend Backend for model ids without a backend prefix; empty means the first enabled one.
+  defaultBackend: ""
+  # @param backends.grokMode "cli" runs the Grok Build CLI; "api" calls the xAI API directly with native tools.
+  grokMode: cli
+  # @param backends.defaultModels Default model per backend, for example {claudeCode: sonnet, ollama: "qwen3:8b"}.
+  defaultModels: {}
+  # @param backends.maxConcurrency Requests each backend runs at once.
+  maxConcurrency: 4
+
+config:
+  # @param config.requestTimeout Time limit of one request, including every harness run.
+  requestTimeout: 5m
+  # @param config.queueTimeout How long a request waits for a free backend slot before HTTP 503.
+  queueTimeout: 30s
+  # @param config.maxRequestBytes Largest accepted request body.
+  maxRequestBytes: 4194304
+  # @param config.logLevel debug, info, warn or error. Prompts are never logged at info.
+  logLevel: info
+  # @param config.corsAllowedOrigins Browser origins allowed to call the API. Empty keeps CORS off.
+  corsAllowedOrigins: []
+
+# @param extraEnv Additional environment variables for the container.
+extraEnv: []
+
+service:
+  type: ClusterIP
+  port: 8080
+
+ingress:
+  # @param ingress.enabled Publish /v1/chat/completions, /v1/messages and /v1/models (Exact paths only).
+  enabled: false
+  className: ""
+  annotations: {}
+  # @param ingress.host Public host name.
+  host: ""
+  # @param ingress.tlsSecretName TLS Secret for the host; empty serves the Ingress without TLS.
+  tlsSecretName: ""
+
+networkPolicy:
+  # @param networkPolicy.enabled Deny all ingress except from ingress controller pods and the listed peers; allow
+  # egress only to DNS and HTTPS.
+  enabled: true
+  # @param networkPolicy.ingressControllerPodLabels Pod labels of ingress controllers allowed in, in any namespace.
+  ingressControllerPodLabels:
+    - app.kubernetes.io/name: traefik
+    - app.kubernetes.io/name: ingress-nginx
+  # @param networkPolicy.extraIngressFrom Extra NetworkPolicy peers allowed in, such as in-cluster agents.
+  extraIngressFrom: []
+  # @param networkPolicy.extraEgress Extra egress rules, for example to an in-cluster Ollama on port 11434.
+  extraEgress: []
+
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+
+# @param resources Each concurrent harness run is a separate process of several hundred MB.
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 4Gi
+
+# @param tmpSizeLimit Size limit of the /tmp volume where each harness run gets its private directory.
+tmpSizeLimit: 2Gi
+
+terminationGracePeriodSeconds: 60
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

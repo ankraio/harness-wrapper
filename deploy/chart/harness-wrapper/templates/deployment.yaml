@@ -1,0 +1,143 @@
+{{- include "harness-wrapper.validate" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "harness-wrapper.fullname" . }}
+  labels:
+    {{- include "harness-wrapper.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "harness-wrapper.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "harness-wrapper.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: harness-wrapper
+          image: {{ include "harness-wrapper.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: HARNESS_WRAPPER_LISTEN_ADDRESS
+              value: ":8080"
+            {{- if .Values.auth.existingSecret }}
+            - name: HARNESS_WRAPPER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.auth.existingSecret }}
+                  key: {{ .Values.auth.secretKey }}
+            {{- end }}
+            {{- if .Values.auth.allowUnauthenticated }}
+            - name: HARNESS_WRAPPER_ALLOW_UNAUTHENTICATED
+              value: "true"
+            {{- end }}
+            {{- with .Values.backends.ollamaBaseURL }}
+            - name: OLLAMA_BASE_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.backends.defaultBackend }}
+            - name: HARNESS_WRAPPER_DEFAULT_BACKEND
+              value: {{ . | quote }}
+            {{- end }}
+            - name: HARNESS_WRAPPER_GROK_MODE
+              value: {{ .Values.backends.grokMode | quote }}
+            {{- range $backend, $model := .Values.backends.defaultModels }}
+            - name: {{ printf "HARNESS_WRAPPER_%s_DEFAULT_MODEL" ($backend | snakecase | upper) }}
+              value: {{ $model | quote }}
+            {{- end }}
+            {{- range $backend := list "CLAUDE_CODE" "CODEX" "ANTIGRAVITY" "GROK" "OLLAMA" }}
+            - name: {{ printf "HARNESS_WRAPPER_%s_MAX_CONCURRENCY" $backend }}
+              value: {{ $.Values.backends.maxConcurrency | quote }}
+            {{- end }}
+            - name: HARNESS_WRAPPER_REQUEST_TIMEOUT
+              value: {{ .Values.config.requestTimeout | quote }}
+            - name: HARNESS_WRAPPER_QUEUE_TIMEOUT
+              value: {{ .Values.config.queueTimeout | quote }}
+            - name: HARNESS_WRAPPER_MAX_REQUEST_BYTES
+              value: {{ .Values.config.maxRequestBytes | int64 | quote }}
+            - name: HARNESS_WRAPPER_LOG_LEVEL
+              value: {{ .Values.config.logLevel | quote }}
+            {{- with .Values.config.corsAllowedOrigins }}
+            - name: HARNESS_WRAPPER_CORS_ALLOWED_ORIGINS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- if .Values.backends.existingSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.backends.existingSecret }}
+          {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 6
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: {{ .Values.tmpSizeLimit }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

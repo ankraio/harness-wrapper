@@ -1,0 +1,21 @@
+apiVersion: v2
+name: harness-wrapper
+description: Coding-agent harnesses (Claude Code, Codex, Antigravity, Grok Build) and Ollama behind one OpenAI- and Anthropic-compatible API with function calling.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/ankraio/harness-wrapper
+sources:
+  - https://github.com/ankraio/harness-wrapper
+keywords:
+  - llm
+  - openai
+  - anthropic
+  - function-calling
+  - claude-code
+  - codex
+maintainers:
+  - name: Ankra
+    url: https://ankra.ai
+annotations:
+  artifacthub.io/license: MIT

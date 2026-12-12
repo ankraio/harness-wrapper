@@ -1,0 +1,10 @@
+harness-wrapper is running as {{ include "harness-wrapper.fullname" . }} on port {{ .Values.service.port }}.
+
+Call it with the API key from the Secret {{ default "(none: unauthenticated mode)" .Values.auth.existingSecret }}:
+
+  curl http://{{ include "harness-wrapper.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.port }}/v1/models \
+    -H "Authorization: Bearer $HARNESS_WRAPPER_API_KEY"
+{{- if .Values.ingress.enabled }}
+
+Published at https://{{ .Values.ingress.host }}/v1/chat/completions, /v1/messages and /v1/models.
+{{- end }}
