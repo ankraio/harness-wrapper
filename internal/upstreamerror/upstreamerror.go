@@ -37,7 +37,7 @@ var patterns = []pattern{
 	{regexp.MustCompile(`(?i)\bapi key not valid\b`), CategoryAuthentication},
 	{regexp.MustCompile(`(?i)\bincorrect api key provided\b`), CategoryAuthentication},
 	{regexp.MustCompile(`(?i)\bauthentication[_ ](error|failed|required)\b`), CategoryAuthentication},
-	{regexp.MustCompile(`(?i)\b(please run /login|not logged in|oauth token (has )?expired)\b`), CategoryAuthentication},
+	{regexp.MustCompile(`(?i)\b(please run /login|not logged in|not signed in|oauth token (has )?expired)\b`), CategoryAuthentication},
 	{regexp.MustCompile(`(?i)\b(401|403) (unauthorized|forbidden)\b`), CategoryAuthentication},
 	{regexp.MustCompile(`(?i)\bapi_key_invalid\b`), CategoryAuthentication},
 	{regexp.MustCompile(`(?i)\bcredit balance is too low\b`), CategoryQuota},

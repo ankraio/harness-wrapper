@@ -9,14 +9,15 @@ import (
 
 func TestDetect(t *testing.T) {
 	cases := map[string]upstreamerror.Category{
-		"Invalid API key · Fix external API key":                                        upstreamerror.CategoryAuthentication,
-		"Invalid API key · Please run /login":                                           upstreamerror.CategoryAuthentication,
-		"API key not valid. Please pass a valid API key.":                               upstreamerror.CategoryAuthentication,
-		"Incorrect API key provided: sk-xx****. You can find your key":                  upstreamerror.CategoryAuthentication,
-		"Credit balance is too low":                                                     upstreamerror.CategoryQuota,
-		"API Error: 529 {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\"}}": upstreamerror.CategoryUnavailable,
-		"Paris is the capital of France.":                                               upstreamerror.CategoryNone,
-		"":                                                                              upstreamerror.CategoryNone,
+		"Invalid API key · Fix external API key":                                             upstreamerror.CategoryAuthentication,
+		"Invalid API key · Please run /login":                                                upstreamerror.CategoryAuthentication,
+		"API key not valid. Please pass a valid API key.":                                    upstreamerror.CategoryAuthentication,
+		"Incorrect API key provided: sk-xx****. You can find your key":                       upstreamerror.CategoryAuthentication,
+		"Not signed in. To authenticate without a browser, run:\n  grok login --device-code": upstreamerror.CategoryAuthentication,
+		"Credit balance is too low":                                                          upstreamerror.CategoryQuota,
+		"API Error: 529 {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\"}}":      upstreamerror.CategoryUnavailable,
+		"Paris is the capital of France.":                                                    upstreamerror.CategoryNone,
+		"":                                                                                   upstreamerror.CategoryNone,
 		strings.Repeat("A long answer that explains what an invalid API key error means. ", 10): upstreamerror.CategoryNone,
 	}
 	for text, want := range cases {

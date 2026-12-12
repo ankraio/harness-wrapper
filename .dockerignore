@@ -1,0 +1,10 @@
+.git
+.github
+dist
+deploy
+docs
+*.md
+.ankra
+**/*_test.go
+internal/harness/testdata
+internal/harness/harnesstest

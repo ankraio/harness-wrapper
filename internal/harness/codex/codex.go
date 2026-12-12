@@ -27,8 +27,9 @@ import (
 const Name = "codex"
 
 // DisabledFeatures are the Codex feature flags turned off for every run. They remove the
-// tools that run commands, apply patches, drive a browser or the desktop, call apps and
-// plugins, or generate and view images. Checked against codex-cli 0.177.3.
+// tools that run commands, drive a browser or the desktop, call apps and plugins, or
+// generate and view images, and stop Codex from starting a shell to snapshot its
+// environment. Checked against codex-cli 0.177.3 ("codex features list").
 var DisabledFeatures = []string{
 	"shell_tool",
 	"unified_exec",
@@ -39,6 +40,7 @@ var DisabledFeatures = []string{
 	"in_app_browser",
 	"image_generation",
 	"view_image",
+	"shell_snapshot",
 }
 
 // Harness adapts Codex.
