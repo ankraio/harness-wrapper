@@ -2,13 +2,11 @@
 #
 # Every pull request and every push to main checks formatting, vets, runs the race tests and golangci-lint, lints and
 # renders the Helm chart, then builds the image once per architecture (linux/amd64 and linux/arm64), scans each with
-# Trivy and gates it. A push to main publishes both architectures in the organisation's registry. A version tag
-# (v0.1.0) publishes them too and then assembles one multi-architecture image at ghcr.io/ankraio/harness-wrapper with
-# the version as its tag (0.1.0, without the "v"), and moves "latest" to it.
+# Trivy and gates it. A push to main or a version tag (v0.1.0) publishes both architectures by digest in the
+# organisation's public registry project "harness-wrapper", which .ankra/deploy.yaml pins.
 #
 # The build, scan, gate and publish stages of one architecture find each other by their suffix ("-amd64", "-arm64"),
-# which is also the registry path, so those names are load-bearing. The ghcr.io push reads the connected registry
-# named "ghcr" (a GitHub token with write:packages for the ankraio organisation).
+# which is also the registry path, so those names are load-bearing.
 apiVersion: ankra.io/v1
 kind: Pipeline
 metadata:
@@ -44,12 +42,6 @@ defaults:
     GOLANGCI_LINT_CACHE: "/workspace/.ci-runtime/golangci-lint"
 permissions:
   contents: "read"
-secrets:
-  - name: "ankra_registry"
-    from: "registry"
-  - name: "ghcr_login"
-    from: "registry"
-    key: "ghcr"
 stages:
   - name: "checkout"
     kind: "checkout"
@@ -136,6 +128,8 @@ stages:
 
   - name: "publish-amd64"
     kind: "publish"
+    publish:
+      registry_project: "harness-wrapper"
     needs:
       - "gate-amd64"
     when:
@@ -186,6 +180,8 @@ stages:
 
   - name: "publish-arm64"
     kind: "publish"
+    publish:
+      registry_project: "harness-wrapper"
     needs:
       - "gate-arm64"
     when:
@@ -198,45 +194,3 @@ stages:
       tag:
         patterns:
           - "v*"
-
-  - name: "release-ghcr"
-    kind: "run"
-    needs:
-      - "publish-amd64"
-      - "publish-arm64"
-    when:
-      events:
-        - "tag"
-      tag:
-        patterns:
-          - "v*"
-    image: "golang:1.26"
-    secrets:
-      - "ankra_registry"
-      - "ghcr_login"
-    env:
-      RELEASE_REF: "${{ ankra.ref }}"
-      AMD64_IMAGE: "${{ needs.publish-amd64.outputs.image_ref }}"
-      ARM64_IMAGE: "${{ needs.publish-arm64.outputs.image_ref }}"
-    run: |
-      set -eu
-      version="${RELEASE_REF#refs/tags/v}"
-      case "$version" in
-        *[!0-9A-Za-z.+-]*|"") echo "not a release tag: $RELEASE_REF" >&2; exit 1 ;;
-      esac
-      go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
-      go install github.com/itchyny/gojq/cmd/gojq@v0.12.20
-      mkdir -p /tmp/registry-auth
-      "$GOPATH/bin/gojq" -s '{auths: (.[0].auths + .[1].auths)}' /run/agent-secrets/ankra_registry /run/agent-secrets/ghcr_login \
-        > /tmp/registry-auth/config.json
-      export DOCKER_CONFIG=/tmp/registry-auth
-      target=ghcr.io/ankraio/harness-wrapper
-      "$GOPATH/bin/crane" copy "$AMD64_IMAGE" "$target:$version-amd64"
-      "$GOPATH/bin/crane" copy "$ARM64_IMAGE" "$target:$version-arm64"
-      "$GOPATH/bin/crane" index append --tag "$target:$version" \
-        --manifest "$target:$version-amd64" --manifest "$target:$version-arm64"
-      "$GOPATH/bin/crane" tag "$target:$version" latest
-      "$GOPATH/bin/crane" digest "$target:$version"
-    resources:
-      cpu: "1"
-      memory: "1Gi"
