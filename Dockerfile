@@ -4,7 +4,7 @@
 # pinned versions. Every harness ships a native binary, so the runtime image needs no
 # Node.js: npm runs only in the stage that fetches the Claude Code and Codex packages.
 #
-#   docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/ankraio/harness-wrapper:0.1.0 .
+#   docker buildx build --platform linux/amd64,linux/arm64 -t harness-wrapper .
 
 ARG GO_IMAGE=golang:1.26-bookworm
 ARG NODE_IMAGE=node:24.11.1-bookworm-slim

@@ -19,11 +19,14 @@ own tools (shell, file edits, web search) are switched off.
 ## Quick start
 
 ```sh
+export HARNESS_WRAPPER_API_KEY="$(openssl rand -hex 32)"
 docker run --rm -p 8080:8080 \
-  -e HARNESS_WRAPPER_API_KEY="$(openssl rand -hex 32)" \
+  -e HARNESS_WRAPPER_API_KEY \
   -e ANTHROPIC_API_KEY=... \
-  ghcr.io/ankraio/harness-wrapper:0.1.0
+  registry.ankra.cloud/org-3b7dccca-0788-4470-9910-19478ae345ae-harness-wrapper/harness-wrapper/amd64@sha256:773fb007167e2a1844d4192d6088b09d7986d8be20289e82b97ce7eaaf1773c1
 ```
+
+The published image is linux/amd64 only. On an arm64 machine, build it yourself (see [Building](#building)).
 
 ```sh
 curl http://localhost:8080/v1/chat/completions \

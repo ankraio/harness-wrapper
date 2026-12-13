@@ -4,7 +4,7 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - 2026-12-12
+## [0.1.0] - 2026-12-13
 
 ### Added
 
@@ -18,3 +18,5 @@ All notable changes to this project are recorded here. The format follows
   shutdown.
 - Container image (non-root, read-only root filesystem), Helm chart, Deploy on Ankra file and Ankra Pipelines
   definition.
+- Published image `registry.ankra.cloud/org-3b7dccca-0788-4470-9910-19478ae345ae-harness-wrapper/harness-wrapper/amd64@sha256:773fb007167e2a1844d4192d6088b09d7986d8be20289e82b97ce7eaaf1773c1`, scanned with Trivy before publishing. It is
+  linux/amd64 only; build arm64 locally from the Dockerfile.

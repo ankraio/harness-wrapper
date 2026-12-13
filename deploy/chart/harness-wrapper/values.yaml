@@ -2,11 +2,11 @@
 
 image:
   # @param image.repository Container image repository.
-  repository: ghcr.io/ankraio/harness-wrapper
+  repository: registry.ankra.cloud/org-3b7dccca-0788-4470-9910-19478ae345ae-harness-wrapper/harness-wrapper/amd64
   # @param image.tag Image tag; defaults to the chart appVersion.
   tag: ""
   # @param image.digest Image digest (sha256:...); takes precedence over the tag.
-  digest: ""
+  digest: "sha256:773fb007167e2a1844d4192d6088b09d7986d8be20289e82b97ce7eaaf1773c1"
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
